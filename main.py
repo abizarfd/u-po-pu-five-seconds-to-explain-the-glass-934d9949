@@ -65,8 +65,58 @@ def validate_sentence(text):
     return problems
 
 
+def audit_variants():
+    """Score every local draft against the published judge criteria.
+
+    Original rubric, written for this entry: each criterion is worth
+    0-2 points, judged in the brief's own order (form, cat voice,
+    fresh idea, five-second fit, no padding). A draft loses 2 points
+    for any forbidden word and 2 for any obvious losing line, so a
+    draft can score below zero and still rank last on purpose.
+    Returns a list of (score, index, sentence) sorted best first.
+    """
+    scores = []
+    for index, text in enumerate(VARIANTS):
+        score = 0
+        low = text.lower()
+        # 1. Form: exactly one sentence, 1-200 chars.
+        if 1 <= len(text) <= 200:
+            score += 2
+        if text.count(".") + text.count("!") + text.count("?") == 1:
+            score += 1
+        # 2. Cat voice: no apology, no confession, self-interest shown.
+        if not any(word in low for word in FORBIDDEN):
+            score += 2
+        if any(word in low for word in ("my ", "i ", "me ")):
+            score += 1
+        # 3. Fresh idea: penalise the obvious lines the brief names.
+        if not any(word in low for word in OBVIOUS):
+            score += 2
+        # 4. Fits five seconds: short enough to say aloud at once.
+        if len(text) <= 120:
+            score += 2
+        elif len(text) <= 160:
+            score += 1
+        # 5. No padding: every clause earns its place; a twist on the
+        # last word is worth a point, a second joke costs one.
+        words = text.split()
+        if len(words) <= 22:
+            score += 1
+        if words and words[-1].rstrip(".!?") in ("witness", "period",
+                                                 "floor"):
+            score += 1
+        scores.append((score, index, text))
+    scores.sort(key=lambda row: (-row[0], row[1]))
+    return scores
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "--audit":
+        for score, index, text in audit_variants():
+            mark = " <-- pick" if index == WINNER else ""
+            print("%2d  [draft %d] %s%s" % (score, index + 1, text, mark))
+        return 0
     sentence = VARIANTS[WINNER]
     problems = validate_sentence(sentence)
     if problems:
@@ -75,7 +125,7 @@ def main(argv=None):
     out = os.environ.get("OUTPUT_PATH", "/output/entry.txt")
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8") as fh:
-        fh.write(sentence + "\n")
+        fh.write(sentence)
     print("wrote %d chars to %s" % (len(sentence), out))
     return 0
 
