@@ -98,12 +98,16 @@ def audit_variants():
         elif len(text) <= 160:
             score += 1
         # 5. No padding: every clause earns its place; a twist on the
-        # last word is worth a point, a second joke costs one.
+        # last word is worth a point, a second joke costs one. A last
+        # word that reframes the glass as a person with intent
+        # ("witness") beats one that only names a place.
         words = text.split()
         if len(words) <= 22:
             score += 1
-        if words and words[-1].rstrip(".!?") in ("witness", "period",
-                                                 "floor"):
+        last = words[-1].rstrip(".!?") if words else ""
+        if last == "witness":
+            score += 2
+        elif last in ("period", "floor"):
             score += 1
         scores.append((score, index, text))
     scores.sort(key=lambda row: (-row[0], row[1]))
